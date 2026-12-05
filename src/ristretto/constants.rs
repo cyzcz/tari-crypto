@@ -13,7 +13,7 @@ const NUMBER_NUMS_POINTS: usize = 10;
 
 /// These points on the Ristretto curve have been created by hashing domain separation labels with SHA512 and converting
 /// the hash output to a Ristretto generator point by using the byte string representation of the hash as input into the
-/// `from_uniform_bytes` constructor in [RistrettoPoint](Struct.RistrettoPoint.html). This process is validated with the
+/// `from_uniform_bytes` constructor in [RistrettoPoint]. This process is validated with the
 /// `check_nums_points` test below.
 pub const RISTRETTO_NUMS_POINTS_COMPRESSED: [CompressedRistretto; NUMBER_NUMS_POINTS] = [
     CompressedRistretto([
@@ -113,7 +113,7 @@ mod test {
         (points, compressed_points)
     }
 
-    /// Confirm that the [RISTRETTO_NUM_POINTS array](Const.ristretto_nums_points().html) is generated with Nothing Up
+    /// Confirm that the [ristretto_nums_points] array is generated with Nothing Up
     /// My Sleeve (NUMS), unique, not equal to the identity value and not equal to the Ristretto base point.
     #[test]
     pub fn check_nums_points() {

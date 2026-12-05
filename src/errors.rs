@@ -26,7 +26,7 @@ pub enum RangeProofError {
         reason: String,
     },
     /// Invalid range proof provided
-    #[snafu(display("Invalid range proof provided: `{reason}"))]
+    #[snafu(display("Invalid range proof provided: `{reason}'"))]
     InvalidRangeProof {
         /// The reason for the error
         reason: String,
@@ -70,19 +70,20 @@ pub enum CommitmentError {
 }
 
 /// Errors encountered when hashing
-#[derive(Debug, Snafu, PartialEq, Eq)]
+#[derive(Debug, Clone, Snafu, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum HashingError {
     /// The input to the hashing function is too short
     #[snafu(display("The input to the hashing function is too short."))]
     InputTooShort {},
     /// Converting a byte string into a secret key failed
-    #[snafu(display("Converting a byte string into a secret key failed.  `{reason}'"))]
+    #[snafu(display("Converting a byte string into a secret key failed. `{reason}'"))]
     ConversionFromBytes {
         /// The reason for the error
         reason: String,
     },
     /// The digest does not produce enough output
-    #[snafu(display("The digest does not produce enough output.`{bytes}' bytes are required."))]
+    #[snafu(display("The digest does not produce enough output. `{bytes}' bytes are required."))]
     DigestTooShort {
         /// The number of bytes required
         bytes: usize,
@@ -101,4 +102,56 @@ pub enum SliceError {
         /// The available slice length
         provided: usize,
     },
+}
+
+#[cfg(test)]
+mod test {
+    use alloc::string::ToString;
+
+    use super::{HashingError, RangeProofError};
+
+    #[test]
+    fn range_proof_error_display_quotes_are_balanced() {
+        let err = RangeProofError::InvalidRangeProof {
+            reason: "bad proof".into(),
+        };
+        assert_eq!(err.to_string(), "Invalid range proof provided: `bad proof'");
+    }
+
+    #[test]
+    fn hashing_error_display_spacing() {
+        let short = HashingError::DigestTooShort { bytes: 64 };
+        assert_eq!(
+            short.to_string(),
+            "The digest does not produce enough output. `64' bytes are required."
+        );
+
+        let conv = HashingError::ConversionFromBytes {
+            reason: "non-canonical".into(),
+        };
+        assert_eq!(
+            conv.to_string(),
+            "Converting a byte string into a secret key failed. `non-canonical'"
+        );
+        assert_eq!(conv.clone(), conv);
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn hashing_error_serde_roundtrip() {
+        use tari_utilities::message_format::MessageFormat;
+
+        let variants = [
+            HashingError::InputTooShort {},
+            HashingError::ConversionFromBytes {
+                reason: "invalid scalar".into(),
+            },
+            HashingError::DigestTooShort { bytes: 64 },
+        ];
+        for err in variants {
+            let json = err.to_json().unwrap();
+            let decoded = HashingError::from_json(&json).unwrap();
+            assert_eq!(decoded, err);
+        }
+    }
 }

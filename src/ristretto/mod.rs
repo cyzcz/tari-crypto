@@ -20,6 +20,20 @@ pub use self::{
     ristretto_keys::{RistrettoPublicKey, RistrettoSecretKey},
     ristretto_sig::{CompressedRistrettoSchnorr, RistrettoSchnorr, RistrettoSchnorrWithDomain},
 };
+use crate::{
+    compressed_key::CompressedKey,
+    signatures::{CompressedCommitmentSignature, CompressedSchnorrSignature},
+};
+
+/// A compressed Ristretto public key.
+pub type CompressedRistrettoPublicKey = CompressedKey<RistrettoPublicKey>;
+
+/// A compressed commitment signature implementation on Ristretto.
+pub type CompressedRistrettoComSig = CompressedCommitmentSignature<RistrettoPublicKey, RistrettoSecretKey>;
+
+/// A compressed Schnorr signature implementation on Ristretto with a custom domain separation tag.
+pub type CompressedRistrettoSchnorrWithDomain<H> =
+    CompressedSchnorrSignature<RistrettoPublicKey, RistrettoSecretKey, H>;
 
 // test modules
 #[cfg(test)]

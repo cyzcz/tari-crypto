@@ -30,5 +30,9 @@ jobs:
         run: cargo +stable test --locked --all-features
       - name: test/release features
         run: cargo +stable test --locked --release --all-features
+      - name: test/debug (no default features)
+        run: cargo +stable test --locked --no-default-features
+      - name: test/release (no default features)
+        run: cargo +stable test --locked --release --no-default-features
       - name: Build documentation
         run: cargo doc --locked --all-features --no-deps

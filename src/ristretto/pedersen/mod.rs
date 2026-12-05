@@ -143,4 +143,45 @@ mod test {
         let c_extended = factory_extended.commit_extended(&[k], &v).unwrap();
         assert_eq!(c_singular, c_extended);
     }
+
+    #[test]
+    fn pedersen_commitment_sum_and_compressed_roundtrip() {
+        use core::iter;
+
+        use crate::ristretto::pedersen::{
+            CompressedPedersenCommitment,
+            RISTRETTO_PEDERSEN_G_COMPRESSED,
+            ristretto_pedersen_h_compressed,
+        };
+
+        let empty_sum: PedersenCommitment = iter::empty::<PedersenCommitment>().sum();
+        assert_eq!(empty_sum, PedersenCommitment::default());
+        assert_eq!(RISTRETTO_PEDERSEN_G.compress(), RISTRETTO_PEDERSEN_G_COMPRESSED);
+        assert_eq!(ristretto_pedersen_h().compress(), *ristretto_pedersen_h_compressed());
+
+        let factory = PedersenCommitmentFactory::default();
+        let mut rng = rand::rng();
+        let (k1, v1) = (
+            RistrettoSecretKey::random(&mut rng),
+            RistrettoSecretKey::random(&mut rng),
+        );
+        let (k2, v2) = (
+            RistrettoSecretKey::random(&mut rng),
+            RistrettoSecretKey::random(&mut rng),
+        );
+        let c1 = factory.commit(&k1, &v1);
+        let c2 = factory.commit(&k2, &v2);
+        let expected = factory.commit(&(&k1 + &k2), &(&v1 + &v2));
+
+        let by_ref_sum: PedersenCommitment = [&c1, &c2].into_iter().sum();
+        let by_val_sum: PedersenCommitment = [c1.clone(), c2].into_iter().sum();
+        assert_eq!(by_ref_sum, expected);
+        assert_eq!(by_val_sum, expected);
+
+        let compressed = CompressedPedersenCommitment::from_commitment(c1.clone());
+        assert_eq!(compressed.to_commitment().unwrap(), c1);
+
+        let invalid = CompressedPedersenCommitment::from_canonical_bytes(&[0xff; 32]).unwrap();
+        assert!(invalid.to_commitment().is_err());
+    }
 }

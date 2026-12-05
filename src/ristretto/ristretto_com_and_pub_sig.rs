@@ -486,4 +486,109 @@ mod test {
         // The signature should fail to verify
         assert!(!sig.verify_challenge(&commitment, &public_key, &challenge, &factory, &mut rng));
     }
+
+    #[test]
+    fn zero_and_malformed_challenges_are_rejected() {
+        use crate::signatures::CommitmentAndPublicKeySignatureError;
+
+        let mut rng = rand::rng();
+        let factory = PedersenCommitmentFactory::default();
+        let a = RistrettoSecretKey::random(&mut rng);
+        let x = RistrettoSecretKey::random(&mut rng);
+        let y = RistrettoSecretKey::random(&mut rng);
+        let commitment = factory.commit(&x, &a);
+        let pubkey = RistrettoPublicKey::from_secret_key(&y);
+        let (r_a, r_x, r_y) = (
+            RistrettoSecretKey::random(&mut rng),
+            RistrettoSecretKey::random(&mut rng),
+            RistrettoSecretKey::random(&mut rng),
+        );
+
+        let zero_challenge = [0u8; RistrettoSecretKey::WIDE_REDUCTION_LEN];
+        assert_eq!(
+            RistrettoComAndPubSig::sign(&a, &x, &y, &r_a, &r_x, &r_y, &zero_challenge, &factory),
+            Err(CommitmentAndPublicKeySignatureError::InvalidChallenge)
+        );
+        assert_eq!(
+            RistrettoComAndPubSig::sign(&a, &x, &y, &r_a, &r_x, &r_y, &[1u8; 31], &factory),
+            Err(CommitmentAndPublicKeySignatureError::InvalidChallenge)
+        );
+
+        // Forged (R_C = u_a*H + u_x*G, R_P = u_y*G) satisfies the verification equations iff e == 0 is accepted
+        let (u_a, u_x, u_y) = (
+            RistrettoSecretKey::random(&mut rng),
+            RistrettoSecretKey::random(&mut rng),
+            RistrettoSecretKey::random(&mut rng),
+        );
+        let forged = RistrettoComAndPubSig::new(
+            factory.commit(&u_x, &u_a),
+            RistrettoPublicKey::from_secret_key(&u_y),
+            u_a,
+            u_x,
+            u_y,
+        );
+        assert!(!forged.verify(&commitment, &pubkey, &RistrettoSecretKey::ZERO, &factory, &mut rng));
+        assert!(!forged.verify_challenge(&commitment, &pubkey, &zero_challenge, &factory, &mut rng));
+        assert!(!forged.verify_challenge(&commitment, &pubkey, &[1u8; 31], &factory, &mut rng));
+    }
+
+    #[test]
+    fn compressed_ristretto_aliases_roundtrip_and_reject_invalid_points() {
+        use crate::{
+            compressed_commitment::CompressedCommitment,
+            hash_domain,
+            ristretto::{
+                CompressedRistrettoComAndPubSig,
+                CompressedRistrettoComSig,
+                CompressedRistrettoPublicKey,
+                CompressedRistrettoSchnorrWithDomain,
+                RistrettoComSig,
+                RistrettoSchnorrWithDomain,
+            },
+        };
+
+        hash_domain!(AliasTestDomain, "com.tari.test.compressed_alias", 1);
+
+        let mut rng = rand::rng();
+        let factory = PedersenCommitmentFactory::default();
+        let (a, x, y) = (
+            RistrettoSecretKey::random(&mut rng),
+            RistrettoSecretKey::random(&mut rng),
+            RistrettoSecretKey::random(&mut rng),
+        );
+        let (r_a, r_x, r_y) = (
+            RistrettoSecretKey::random(&mut rng),
+            RistrettoSecretKey::random(&mut rng),
+            RistrettoSecretKey::random(&mut rng),
+        );
+        let mut challenge = [0u8; RistrettoSecretKey::WIDE_REDUCTION_LEN];
+        rng.fill_bytes(&mut challenge);
+
+        let capk = RistrettoComAndPubSig::sign(&a, &x, &y, &r_a, &r_x, &r_y, &challenge, &factory).unwrap();
+        let compressed_capk = CompressedRistrettoComAndPubSig::new_from_capk_signature(capk.clone());
+        assert_eq!(compressed_capk.to_vec(), capk.to_vec());
+        assert_eq!(compressed_capk.to_capk_signature().unwrap(), capk);
+
+        let invalid_capk = CompressedRistrettoComAndPubSig::new(
+            CompressedCommitment::from_canonical_bytes(&[0xff; 32]).unwrap(),
+            CompressedRistrettoPublicKey::from_canonical_bytes(&[0u8; 32]).unwrap(),
+            RistrettoSecretKey::ZERO,
+            RistrettoSecretKey::ZERO,
+            RistrettoSecretKey::ZERO,
+        );
+        assert!(invalid_capk.to_capk_signature().is_err());
+
+        let com_sig = RistrettoComSig::sign(&a, &x, &r_a, &r_x, &challenge, &factory).unwrap();
+        let compressed_com_sig = CompressedRistrettoComSig::new_from_commitment_signature(com_sig.clone());
+        assert_eq!(compressed_com_sig.to_vec(), com_sig.to_vec());
+        assert_eq!(
+            CompressedRistrettoComSig::from_bytes(&compressed_com_sig.to_vec()).unwrap(),
+            compressed_com_sig
+        );
+
+        let schnorr = RistrettoSchnorrWithDomain::<AliasTestDomain>::sign(&y, b"alias", &mut rng).unwrap();
+        let compressed_schnorr =
+            CompressedRistrettoSchnorrWithDomain::<AliasTestDomain>::new_from_schnorr(schnorr.clone());
+        assert_eq!(compressed_schnorr.to_schnorr_signature().unwrap(), schnorr);
+    }
 }

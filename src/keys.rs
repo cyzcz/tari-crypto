@@ -54,14 +54,14 @@ pub trait SecretKey:
 /// A trait specifying common behaviour for representing `PublicKey`s. Specific elliptic curve
 /// implementations need to implement this trait for them to be used in Tari.
 ///
-/// See [SecretKey](trait.SecretKey.html) for an example.
+/// See [SecretKey] for an example.
 pub trait PublicKey:
     ByteArray + ConstantTimeEq + PartialEq + Eq + Add<Output = Self> + Clone + PartialOrd + Ord + Default + Zeroize
 {
     /// The length of the byte encoding of a key, in bytes
     const KEY_LEN: usize;
 
-    /// The related [SecretKey](trait.SecretKey.html) type
+    /// The related [SecretKey] type
     type K: SecretKey;
 
     /// Calculate the public key associated with the given secret key. This should not fail; if a
